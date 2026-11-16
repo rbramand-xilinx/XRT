@@ -2,9 +2,9 @@
 // Copyright (C) 2016-2022 Xilinx, Inc. All rights reserved.
 // Copyright (C) 2022-2025 Advanced Micro Devices, Inc. All rights reserved.
 #include "shim.h"
-#include "system_linux.h"
 #include "hwctx_object.h"
 #include "dev_zocl.h"
+#include "core/pcie/linux/system_linux.h"
 
 #include "core/include/shim_int.h"
 #include "core/include/xdp/aim.h"
@@ -115,14 +115,14 @@ std::map<uint64_t, uint32_t *> shim::mKernelControl;
 
 shim::
 shim(unsigned index, std::shared_ptr<xrt_core::edge::dev_zocl> edev_zocl)
-  : mCoreDevice(xrt_core::edge_linux::get_userpf_device(this, index))
+  : mCoreDevice(xrt_core::pci::get_userpf_device(this, index))
   , mBoardNumber(index)
   , mKernelClockFreq(100)
-  , mDev{std::move(edev_zocl)}
+  , mDev{edev_zocl}
   , mCuMaps(128, {nullptr, 0})
 {
   xclLog(XRT_INFO, "%s", __func__);
-  const std::string zocl_drm_device = "/dev/dri/" + get_render_devname();
+  const std::string zocl_drm_device = mDev->get_subdev_path("", -1);
   mKernelFD = open(zocl_drm_device.c_str(), O_RDWR);
   // Validity of mKernelFD is checked using handleCheck in every shim function
   mCmdBOCache = std::make_unique<xrt_core::bo_cache>(this, xrt_core::config::get_cmdbo_cache());

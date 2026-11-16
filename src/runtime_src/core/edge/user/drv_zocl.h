@@ -7,20 +7,22 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "drv.h"
+#include "core/pcie/linux/pcidrv.h"
 
 namespace xrt_core::edge {
 
-class drv_zocl : public drv
+class drv_zocl : public xrt_core::pci::drv
 {
 public:
-   std::string
-   name() const override { return "zocl"; }
-   void
-   scan_devices(std::vector<std::shared_ptr<dev>>& dev_list) override;
+  std::string name() const override { return "zocl"; }
+  bool is_user() const override { return true; }
+  std::string dev_node_prefix() const override { return "renderD"; }
+  std::string dev_node_dir() const override { return "dri"; }
+  std::string sysfs_dev_node_dir() const override { return "drm"; }
 
-   std::shared_ptr<dev>
-   create_edev(const std::string& sysfs="") const override;
+  std::shared_ptr<xrt_core::pci::dev>
+  create_pcidev(const std::string& sysfs) const override;
 };
+
 } //namespace xrt_core::edge
 #endif

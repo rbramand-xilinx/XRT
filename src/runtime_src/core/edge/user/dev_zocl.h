@@ -5,29 +5,31 @@
 #define DEV_ZOCL_H_
 
 #include <cstdint>
-#include <fstream>
-#include <string>
-#include <vector>
-#include <filesystem>
 #include <memory>
-#include "dev.h"
+#include <string>
+#include "core/pcie/linux/pcidev.h"
 
 namespace xrt_core::edge {
 
-class dev_zocl : public dev, public std::enable_shared_from_this<dev_zocl> {
+class dev_zocl : public xrt_core::pci::dev,
+                 public std::enable_shared_from_this<dev_zocl> {
 public:
-    explicit dev_zocl(const std::string& root);
-    ~dev_zocl() override;
-    dev_zocl(const dev_zocl&&) = delete;
-    dev_zocl(const dev_zocl&) = delete;
-    dev_zocl& operator=(const dev_zocl&) = delete;
-    dev_zocl& operator=(const dev_zocl&&) = delete;
+  dev_zocl(std::shared_ptr<const xrt_core::pci::drv> drv,
+           const std::string& sysfs);
+  ~dev_zocl() override;
+  dev_zocl(const dev_zocl&) = delete;
+  dev_zocl& operator=(const dev_zocl&) = delete;
 
-    std::shared_ptr<xrt_core::device>
-    create_device(device::handle_type handle, device::id_type id) const override;
+  std::string get_subdev_path(const std::string& subdev, uint32_t idx) const override;
 
-    device::handle_type
-    create_shim(device::id_type id) const override;
+  std::shared_ptr<xrt_core::device>
+  create_device(device::handle_type handle, device::id_type id) const override;
+
+  device::handle_type
+  create_shim(device::id_type id) const override;
+
+private:
+  std::string m_drm_node;   // /dev/dri/renderD<N>
 };
 
 } //namespace xrt_core::edge
