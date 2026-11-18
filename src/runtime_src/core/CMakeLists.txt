@@ -7,12 +7,9 @@ include_directories(
 
 add_subdirectory(include)
 
-if (NOT XRT_EDGE)
-  xrt_add_subdirectory(common)
-  xrt_add_subdirectory(pcie)
-  xrt_add_subdirectory(tools)
-else()
-  xrt_add_subdirectory(common)
+xrt_add_subdirectory(common)
+xrt_add_subdirectory(pcie)
+xrt_add_subdirectory(tools)
+if (XRT_EDGE)
   xrt_add_subdirectory(edge)
-  xrt_add_subdirectory(tools)
 endif()

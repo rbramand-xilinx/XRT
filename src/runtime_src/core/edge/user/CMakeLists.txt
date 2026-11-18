@@ -2,10 +2,10 @@
 # Copyright (C) 2019-2022 Xilinx, Inc. All rights reserved.
 # Copyright (C) 2025 Advanced Micro Devices, Inc. All rights reserved.
 
-# In XRT_EDGE builds xrt_core is built from PCIe source files so that the PCIe
-# singleton (pci::system, module_loader) is used.  The zocl shim is delivered
-# as a separate loadable plugin (libxrt_driver_zocl.so) that registers via the
-# PCIe driver manager at dlopen() time.
+# In XRT_EDGE builds, xrt_core is built and installed by pcie/linux.  This
+# file augments xrt_core with edge-specific objects and builds the zocl plugin
+# (libxrt_driver_zocl.so) that registers via the PCIe driver manager at
+# dlopen() time.
 
 include_directories(
   ${DRM_INCLUDE_DIRS}
@@ -34,43 +34,10 @@ set(AIE_BUILD_DEFINED "$<BOOL:DEFINED XRT_AIE_BUILD>")
 set(AIE_TARGET_EXISTS "$<TARGET_EXISTS:core_edge_user_aie_object>")
 
 # -----------------------------------------------------------------------
-# xrt_core — built from PCIe sources so the PCIe singleton is in effect.
-# Reference individual .cpp files by path; do NOT add_subdirectory(pcie)
-# so that PCIe install rules are not activated.
+# xrt_core is built and installed by pcie/linux.  Augment it with
+# edge-specific base-class objects (device_edge, system_edge, aie_parser).
 # -----------------------------------------------------------------------
-set(XRT_PCIE_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../pcie")
-
-set(XRT_PCIE_CORE_FILES
-  ${XRT_PCIE_CORE_DIR}/linux/system_linux.cpp
-  ${XRT_PCIE_CORE_DIR}/linux/pcidrv.cpp
-  ${XRT_PCIE_CORE_DIR}/linux/pcidev.cpp
-  ${XRT_PCIE_CORE_DIR}/linux/device_linux.cpp
-  ${XRT_PCIE_CORE_DIR}/common/device_pcie.cpp
-  ${XRT_PCIE_CORE_DIR}/common/system_pcie.cpp
-)
-
-add_library(xrt_core SHARED ${XRT_PCIE_CORE_FILES}
-  $<TARGET_OBJECTS:core_smi_alveo_objects>
-  $<TARGET_OBJECTS:core_common_objects>
-  $<TARGET_OBJECTS:core_edge_common_objects>
-  )
-
-set_target_properties(xrt_core PROPERTIES VERSION ${XRT_VERSION_STRING}
-  SOVERSION ${XRT_SOVERSION})
-
-target_link_libraries(xrt_core
-  PRIVATE
-  xrt_coreutil
-  pthread
-  rt
-  dl
-  uuid
-  )
-
-install(TARGETS xrt_core
-  EXPORT xrt-targets
-  LIBRARY DESTINATION ${XRT_INSTALL_LIB_DIR}
-)
+target_sources(xrt_core PRIVATE $<TARGET_OBJECTS:core_edge_common_objects>)
 
 # -----------------------------------------------------------------------
 # xrt_driver_zocl — loadable plugin; links against xrt_core at runtime.
