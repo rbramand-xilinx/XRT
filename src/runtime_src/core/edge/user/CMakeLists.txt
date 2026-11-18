@@ -94,5 +94,6 @@ if (DEFINED XRT_LIBDFX)
 endif()
 
 install(TARGETS xrt_driver_zocl
+  EXPORT xrt-targets
   LIBRARY DESTINATION ${XRT_INSTALL_LIB_DIR}
 )
