@@ -25,6 +25,7 @@ target_compile_definitions(aie2_profile_config PRIVATE
 target_link_libraries(aie2_profile_config
     PRIVATE
     xrt_coreutil
+    xrt_driver_zocl
     xrt_core
     xilinxopencl
     pthread

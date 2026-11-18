@@ -26,6 +26,7 @@ target_link_libraries(aie_trace_config
     PRIVATE
     xrt_coreutil
     xrt_core
+    xrt_driver_zocl
     xilinxopencl
     pthread
     dl

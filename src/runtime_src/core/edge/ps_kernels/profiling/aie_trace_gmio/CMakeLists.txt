@@ -25,6 +25,7 @@ target_compile_definitions(aie_trace_gmio PRIVATE
 target_link_libraries(aie_trace_gmio
     PRIVATE
     xrt_coreutil
+    xrt_driver_zocl
     xrt_core
     xilinxopencl
     pthread
