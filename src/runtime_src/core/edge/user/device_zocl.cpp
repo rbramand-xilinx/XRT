@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2025 Advanced Micro Devices, Inc. All rights reserved.
+#ifndef __HWEM__
 #include "device_zocl.h"
 #include "xrt.h"
 #include "dev_zocl.h"
@@ -1424,3 +1425,5 @@ wait_ip_interrupt(xclInterruptNotifyHandle handle, int32_t timeout)
 }
 
 } // namespace xrt_core
+
+#endif  // !__HWEM__

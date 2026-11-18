@@ -6,6 +6,8 @@
 // and registers drv_zocl with the PCIe driver manager so that scan_devices()
 // discovers zocl platform devices.
 
+#ifndef __HWEM__
+
 #include "drv_zocl.h"
 #include "core/pcie/linux/pcidrv.h"
 
@@ -17,3 +19,5 @@ struct PluginInit {
   }
 } plugin_init;
 } // namespace
+
+#endif  // !__HWEM__

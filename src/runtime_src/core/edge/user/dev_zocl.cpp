@@ -2,6 +2,31 @@
 // Copyright (C) 2025 Advanced Micro Devices, Inc. All rights
 
 #include "dev_zocl.h"
+
+#ifdef __HWEM__
+// Stub implementations used by xrt_hwemu.  hw_emu does not use the real zocl
+// PCIe plugin path, so device discovery is intentionally left empty.
+namespace xrt_core::edge {
+
+dev_zocl::dev_zocl(const std::string& root) : dev(root) {}
+dev_zocl::~dev_zocl() = default;
+
+device::handle_type
+dev_zocl::create_shim(device::id_type /*id*/) const
+{
+  return nullptr;
+}
+
+std::shared_ptr<xrt_core::device>
+dev_zocl::create_device(device::handle_type /*handle*/, device::id_type /*id*/) const
+{
+  return nullptr;
+}
+
+} // namespace xrt_core::edge
+
+#else  // !__HWEM__
+
 #include "drv_zocl.h"
 #include "shim.h"
 #include "plugin/xdp/aie_status.h"
@@ -133,3 +158,5 @@ dev_zocl::create_device(device::handle_type handle, device::id_type id) const
 }
 
 } //namespace xrt_core::edge
+
+#endif  // !__HWEM__

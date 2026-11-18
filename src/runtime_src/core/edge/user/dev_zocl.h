@@ -4,6 +4,34 @@
 #ifndef DEV_ZOCL_H_
 #define DEV_ZOCL_H_
 
+#ifdef __HWEM__
+// In hw_emu context, provide the original edge-compatible interface so that
+// device_linux.cpp / system_linux.cpp (which are glob'd into xrt_hwemu) can
+// compile.  The PCIe plugin path is inactive in hw_emu.
+#include <memory>
+#include <string>
+#include "dev.h"
+
+namespace xrt_core::edge {
+
+class dev_zocl : public dev, public std::enable_shared_from_this<dev_zocl> {
+public:
+  explicit dev_zocl(const std::string& root);
+  ~dev_zocl() override;
+  dev_zocl(const dev_zocl&) = delete;
+  dev_zocl& operator=(const dev_zocl&) = delete;
+
+  device::handle_type create_shim(device::id_type id) const override;
+  std::shared_ptr<xrt_core::device>
+  create_device(device::handle_type handle, device::id_type id) const override;
+};
+
+} // namespace xrt_core::edge
+
+#else  // !__HWEM__
+
+// Real hardware: PCIe-based interface.  This is the class used by the
+// xrt_driver_zocl plugin.
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -32,5 +60,7 @@ private:
   std::string m_drm_node;   // /dev/dri/renderD<N>
 };
 
-} //namespace xrt_core::edge
-#endif
+} // namespace xrt_core::edge
+
+#endif  // __HWEM__
+#endif  // DEV_ZOCL_H_
