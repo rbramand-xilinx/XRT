@@ -28,6 +28,7 @@ dev_zocl::create_device(device::handle_type /*handle*/, device::id_type /*id*/) 
 #else  // !__HWEM__
 
 #include "drv_zocl.h"
+#include "device_zocl.h"
 #include "shim.h"
 #include "plugin/xdp/aie_status.h"
 #include "core/common/message.h"
@@ -97,7 +98,7 @@ dev_zocl::dev_zocl(std::shared_ptr<const xrt_core::pci::drv> drv,
     throw std::runtime_error(m_drm_node + " device node doesn't exist");
 
   auto file_d = open(m_drm_node.c_str(), O_RDWR);  // NOLINT
-  auto fd_close = [](int* fd) { if (fd && *fd >= 0) close(*fd); };
+  auto fd_close = [](int* fd) { if (fd && *fd >= 0) ::close(*fd); };
   auto fd = std::unique_ptr<int, decltype(fd_close)>(&file_d, fd_close);
   if (*fd < 0)
     throw std::runtime_error("Failed to open device file " + m_drm_node);

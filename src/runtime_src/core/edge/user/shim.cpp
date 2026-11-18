@@ -59,6 +59,11 @@
 #include "plugin/xdp/shim_callbacks.h"
 
 #if defined(XRT_ENABLE_LIBDFX)
+#ifndef __HWEM__
+// get_render_devname() is defined in dev.cpp (compiled into this library).
+// dev.h is only included under __HWEM__, so forward-declare here.
+std::string get_render_devname();
+#endif
 extern "C" {
 #include <libdfx.h>
 }
@@ -977,7 +982,11 @@ std::string
 shim::
 xclGetSysfsPath(const std::string& entry)
 {
+#ifdef __HWEM__
   return mDev->get_sysfs_path(entry);
+#else
+  return mDev->get_sysfs_path("", entry);
+#endif
 }
 
 int
@@ -1946,7 +1955,11 @@ getIPCountAddrNames(int type,
 {
   debug_ip_layout *map;
   std::string entry_str = "debug_ip_layout";
+#ifdef __HWEM__
   std::string path = mDev->get_sysfs_path(entry_str);
+#else
+  std::string path = mDev->get_sysfs_path("", entry_str);
+#endif
   std::ifstream ifs(path.c_str(), std::ifstream::binary);
   uint32_t count = 0;
   char buffer[65536];
@@ -2041,7 +2054,11 @@ resetDevice(xclResetKind kind)
   std::string errmsg{""};
 
   if (kind == XCL_USER_RESET) {
+#ifdef __HWEM__
     mDev->sysfs_put("zocl_reset", errmsg, "1\n");
+#else
+    mDev->sysfs_put("", "zocl_reset", errmsg, "1\n");
+#endif
     if (!errmsg.empty())
       throw std::runtime_error("Failed to reset zocl, err : " + errmsg + "\n");
   }
