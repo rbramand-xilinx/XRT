@@ -25,13 +25,14 @@ target_compile_definitions(aie_trace_gmio PRIVATE
 target_link_libraries(aie_trace_gmio
     PRIVATE
     xrt_coreutil
-    xrt_driver_zocl
     xrt_core
     xilinxopencl
     pthread
     dl
     xaiengine
 )
+
+target_link_options(aie_trace_gmio PRIVATE -Wl,--allow-shlib-undefined)
 
 install (TARGETS aie_trace_gmio
   EXPORT xrt-targets

@@ -25,13 +25,14 @@ target_compile_definitions(aie_profile_config PRIVATE
 target_link_libraries(aie_profile_config
     PRIVATE
     xrt_coreutil
-    xrt_driver_zocl
     xrt_core
     xilinxopencl
     pthread
     dl
     xaiengine
 )
+
+target_link_options(aie_profile_config PRIVATE -Wl,--allow-shlib-undefined)
 
 install (TARGETS aie_profile_config
   EXPORT xrt-targets

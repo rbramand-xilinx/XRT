@@ -32,10 +32,11 @@ target_link_libraries(skd
   PRIVATE
   xrt_core
   xrt_coreutil
-  xrt_driver_zocl
   dl
   ${LIBFFI_LDFLAGS}
   )
+
+target_link_options(skd PRIVATE -Wl,--allow-shlib-undefined)
 
 # This linking with xrt_coreutil resolves link path for indirect link
 # dependencies for libxrt_core.  The link path is embedded correctly

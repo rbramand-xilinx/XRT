@@ -25,13 +25,14 @@ target_compile_definitions(aie2_trace_config PRIVATE
 target_link_libraries(aie2_trace_config
     PRIVATE
     xrt_coreutil
-    xrt_driver_zocl
     xrt_core
     xilinxopencl
     pthread
     dl
     xaiengine
 )
+
+target_link_options(aie2_trace_config PRIVATE -Wl,--allow-shlib-undefined)
 
 install (TARGETS aie2_trace_config
   EXPORT xrt-targets
