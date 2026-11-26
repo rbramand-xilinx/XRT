@@ -20,6 +20,8 @@
 
 // Local - Include files
 #include <chrono>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -59,10 +61,21 @@ singleton_system_linux()
   return &singleton;
 }
 
-// Dynamic linking automatically constructs the singleton
+// Dynamic linking automatically constructs the singleton.
+// Skip initialization when running in emulation mode: the emulation shim
+// (libxrt_hwemu.so / libxrt_swemu.so) owns the system singleton, and
+// constructing a second one would trigger the "Multiple instances" abort.
+// libxrt_driver_zocl.so links this library so its ZYNQ::shim symbols are
+// available to PS kernels; in emulation those symbols resolve from the
+// emulation shim, so the PCIe system need not (and must not) initialize.
 struct X
 {
-  X() { singleton_system_linux(); }
+  X()
+  {
+    const char* mode = ::getenv("XCL_EMULATION_MODE");
+    if (!mode || (std::strcmp(mode, "hw_emu") != 0 && std::strcmp(mode, "sw_emu") != 0))
+      singleton_system_linux();
+  }
 } x;
 
 static boost::property_tree::ptree
