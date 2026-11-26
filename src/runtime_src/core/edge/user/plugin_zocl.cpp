@@ -4,6 +4,7 @@
 #ifndef __HWEM__
 
 #include "drv_zocl.h"
+#include "core/pcie/linux/system_linux.h"
 
 namespace {
 struct PluginInit {
