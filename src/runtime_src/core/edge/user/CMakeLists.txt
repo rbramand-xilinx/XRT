@@ -62,21 +62,10 @@ add_library(xrt_driver_zocl SHARED ${XRT_ZOCL_PLUGIN_FILES}
 set_target_properties(xrt_driver_zocl PROPERTIES VERSION ${XRT_VERSION_STRING}
   SOVERSION ${XRT_SOVERSION})
 
-# xrt_driver_zocl follows the PCIe driver-plugin convention: xrt_core (the shim)
-# is loaded first via shim_loader with RTLD_GLOBAL, so this plugin must NOT carry
-# libxrt_core.so as DT_NEEDED — PCIe symbols resolve from RTLD_GLOBAL at dlopen.
-# Strip -z,defs so the undefined shim references are allowed at link time.
-string(REPLACE "-Wl,-z,defs" "" CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
-
-# Keep xrt_core for build ordering and header include dirs only.
-add_dependencies(xrt_driver_zocl xrt_core)
-target_include_directories(xrt_driver_zocl PRIVATE
-  $<TARGET_PROPERTY:xrt_core,INTERFACE_INCLUDE_DIRECTORIES>
-)
-
 if (DEFINED XRT_AIE_BUILD)
   target_link_libraries(xrt_driver_zocl
     PRIVATE
+    xrt_core
     xrt_coreutil
     pthread
     rt
@@ -87,6 +76,7 @@ if (DEFINED XRT_AIE_BUILD)
 else()
   target_link_libraries(xrt_driver_zocl
     PRIVATE
+    xrt_core
     xrt_coreutil
     pthread
     rt

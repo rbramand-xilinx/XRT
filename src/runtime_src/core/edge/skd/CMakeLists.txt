@@ -37,11 +37,6 @@ target_link_libraries(skd
   ${LIBFFI_LDFLAGS}
   )
 
-# xrt_driver_zocl.so has undefined xrt_core symbols (no DT_NEEDED on xrt_core,
-# by design — symbols resolve at runtime from libxrt_core.so in skd's DT_NEEDED).
-# Suppress the build-time error; runtime resolution is guaranteed.
-target_link_options(skd PRIVATE -Wl,--unresolved-symbols=ignore-in-shared-libs)
-
 # This linking with xrt_coreutil resolves link path for indirect link
 # dependencies for libxrt_core.  The link path is embedded correctly
 # in libxrt_core.so but is for some reason ignored when cross
