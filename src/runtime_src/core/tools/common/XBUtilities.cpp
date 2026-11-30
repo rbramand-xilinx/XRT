@@ -477,7 +477,7 @@ str2index(const std::string& str, bool _inUserDomain)
 
     auto bdf = xrt_core::device_query<xrt_core::query::pcie_bdf>(device);
     if (std::get<0>(bdf) == 0 && std::get<1>(bdf) == 0 && std::get<2>(bdf) == 0)
-      return static_cast<uint16_t>(idx);
+      return std::get<3>(bdf);
   } catch (...) {
     /* not an edge device so safe to ignore this error */
   }

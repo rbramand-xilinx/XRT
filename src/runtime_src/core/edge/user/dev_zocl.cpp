@@ -124,12 +124,13 @@ dev_zocl::dev_zocl(std::shared_ptr<const xrt_core::pci::drv> drv,
 
   m_is_ready = true;
 
-  // Set synthetic BDF matching edge format 0000:00:00.X.
-  // By convention: zocl=1, VE2=0 so both devices are distinguishable.
+  // Synthetic BDF for a non-PCI device: domain/bus/dev all zero.
+  // m_func is set to the device's list position by drv_zocl::scan_devices
+  // so that str2index("N") and bdf2index("0000:00:00.N") agree.
   m_domain = 0;
   m_bus    = 0;
   m_dev    = 0;
-  m_func   = 1;
+  m_func   = 0;
 }
 
 dev_zocl::~dev_zocl()

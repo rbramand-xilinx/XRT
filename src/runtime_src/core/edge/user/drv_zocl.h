@@ -42,6 +42,10 @@ public:
   std::string dev_node_dir() const override { return "dri"; }
   std::string sysfs_dev_node_dir() const override { return "drm"; }
 
+  void
+  scan_devices(std::vector<std::shared_ptr<xrt_core::pci::dev>>& ready_list,
+               std::vector<std::shared_ptr<xrt_core::pci::dev>>& nonready_list) const override;
+
   std::shared_ptr<xrt_core::pci::dev>
   create_pcidev(const std::string& sysfs) const override;
 };
