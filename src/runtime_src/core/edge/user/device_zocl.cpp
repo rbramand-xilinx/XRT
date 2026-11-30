@@ -85,7 +85,8 @@ struct bdf
   static result_type
   get(const xrt_core::device* device, key_type)
   {
-    return std::make_tuple(0, 0, 0, device->get_device_id());
+    auto dev = get_zocldev(device);
+    return std::make_tuple(dev->m_domain, dev->m_bus, dev->m_dev, dev->m_func);
   }
 };
 
