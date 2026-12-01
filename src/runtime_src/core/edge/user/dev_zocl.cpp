@@ -7,9 +7,16 @@
 #include "device_linux.h"
 #include "shim.h"
 
+#include <filesystem>
+
 namespace xrt_core::edge {
 
-dev_zocl::dev_zocl(const std::string& root) : dev(root) {}
+// edge::dev::sysfs_root is used as sysfs_root + entry (direct concat, no separator),
+// so the root must end with '/'.  Derive the DRM class sysfs path from the render node.
+dev_zocl::dev_zocl(const std::string& render_node)
+  : dev("/sys/class/drm/" +
+        std::filesystem::path(render_node).filename().string() + "/device/")
+{}
 dev_zocl::~dev_zocl() = default;
 
 device::handle_type

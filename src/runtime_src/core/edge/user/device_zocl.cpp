@@ -109,8 +109,10 @@ struct board_name
 static xclDeviceInfo2
 init_device_info(const xrt_core::device* device)
 {
-  xclDeviceInfo2 dinfo;
-  xclGetDeviceInfo2(device->get_user_handle(), &dinfo);
+  xclDeviceInfo2 dinfo = {};
+  auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+  if (drv)
+    drv->xclGetDeviceInfo2(&dinfo);
   return dinfo;
 }
 
@@ -830,7 +832,9 @@ struct debug_ip_layout_path
     uint32_t size = std::any_cast<uint32_t>(param);
     std::string path;
     path.resize(size);
-    xclGetDebugIPlayoutPath(device->get_user_handle(), const_cast<char*>(path.data()), size);
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    if (drv)
+      drv->xclGetDebugIPlayoutPath(const_cast<char*>(path.data()), size);
     return path;
   }
 };
@@ -842,7 +846,8 @@ struct device_clock_freq_mhz
   static result_type
   get(const xrt_core::device* device, key_type)
   {
-    return xclGetDeviceClockFreqMHz(device->get_user_handle());
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    return drv ? drv->xclGetDeviceClockFreqMHz() : 0.0;
   }
 };
 
@@ -855,7 +860,9 @@ struct trace_buffer_info
   {
     uint32_t input_samples = std::any_cast<uint32_t>(param);
     result_type buf_info;
-    xclGetTraceBufferInfo(device->get_user_handle(), input_samples, buf_info.samples, buf_info.buf_size);
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    if (drv)
+      drv->xclGetTraceBufferInfo(input_samples, buf_info.samples, buf_info.buf_size);
     return buf_info;
   }
 };
@@ -868,8 +875,11 @@ struct host_max_bandwidth_mbps
   get(const xrt_core::device* device, key_type, const std::any& param)
   {
     bool read = std::any_cast<bool>(param);
-    return read ? xclGetHostReadMaxBandwidthMBps(device->get_user_handle())
-                : xclGetHostWriteMaxBandwidthMBps(device->get_user_handle());
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    if (!drv)
+      return 0.0;
+    return read ? drv->xclGetHostReadMaxBandwidthMBps()
+                : drv->xclGetHostWriteMaxBandwidthMBps();
   }
 };
 
@@ -881,8 +891,11 @@ struct kernel_max_bandwidth_mbps
   get(const xrt_core::device* device, key_type, const std::any& param)
   {
     bool read = std::any_cast<bool>(param);
-    return read ? xclGetKernelReadMaxBandwidthMBps(device->get_user_handle())
-                : xclGetKernelWriteMaxBandwidthMBps(device->get_user_handle());
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    if (!drv)
+      return 0.0;
+    return read ? drv->xclGetKernelReadMaxBandwidthMBps()
+                : drv->xclGetKernelWriteMaxBandwidthMBps();
   }
 };
 
@@ -898,8 +911,10 @@ struct read_trace_data
     result_type trace_buf;
     trace_buf.resize(args.buf_size);
 
-    xclReadTraceData(device->get_user_handle(), trace_buf.data(),
-                     args.buf_size, args.samples, args.ip_base_addr, args.words_per_sample);
+    auto drv = ZYNQ::shim::handleCheck(device->get_user_handle());
+    if (drv)
+      drv->xclReadTraceData(trace_buf.data(), args.buf_size, args.samples,
+                            args.ip_base_addr, args.words_per_sample);
     return trace_buf;
   }
 };
@@ -1160,8 +1175,18 @@ lookup_query(query::key_type query_key) const
 
 device_zocl::
 device_zocl(handle_type device_handle, id_type device_id)
-  : shim<device_pcie>(device_handle, device_id, true)
+  : noshim<device_pcie>(device_handle, device_id, true)
 {
+}
+
+ZYNQ::shim*
+device_zocl::
+get_shim() const
+{
+  auto drv = ZYNQ::shim::handleCheck(get_device_handle());
+  if (!drv)
+    throw xrt_core::system_error(ENODEV, "invalid zocl device handle");
+  return drv;
 }
 
 void
@@ -1202,15 +1227,104 @@ void
 device_zocl::
 reset() const
 {
+  get_shim()->xclReset();
+}
+
+void
+device_zocl::
+close_device()
+{
   auto drv = ZYNQ::shim::handleCheck(get_device_handle());
-  drv->xclReset();
+  if (drv)
+    delete drv;
+}
+
+void
+device_zocl::
+open_context(const xrt::uuid& xclbin_uuid, unsigned int ip_index, bool shared)
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclOpenContext(xclbin_uuid.get(), ip_index, shared))
+    throw xrt_core::system_error(ret, "failed to open ip context");
+}
+
+void
+device_zocl::
+close_context(const xrt::uuid& xclbin_uuid, unsigned int ip_index)
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclCloseContext(xclbin_uuid.get(), ip_index))
+    throw xrt_core::system_error(ret, "failed to close ip context");
+}
+
+void
+device_zocl::
+reg_read(uint32_t ipidx, uint32_t offset, uint32_t* data) const
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclRegRead(ipidx, offset, data))
+    throw xrt_core::system_error(ret, "failed to read ip(" + std::to_string(ipidx) + ")");
+}
+
+void
+device_zocl::
+reg_write(uint32_t ipidx, uint32_t offset, uint32_t data)
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclRegWrite(ipidx, offset, data))
+    throw xrt_core::system_error(ret, "failed to write ip(" + std::to_string(ipidx) + ")");
+}
+
+void
+device_zocl::
+xread(enum xclAddressSpace addr_space, uint64_t offset, void* buffer, size_t size) const
+{
+  auto drv = get_shim();
+  if (size != drv->xclRead(addr_space, offset, buffer, size))
+    throw xrt_core::system_error(-1, "failed to read at address (" + std::to_string(offset) + ")");
+}
+
+void
+device_zocl::
+xwrite(enum xclAddressSpace addr_space, uint64_t offset, const void* buffer, size_t size)
+{
+  auto drv = get_shim();
+  if (size != drv->xclWrite(addr_space, offset, buffer, size))
+    throw xrt_core::system_error(-1, "failed to write to address (" + std::to_string(offset) + ")");
+}
+
+void
+device_zocl::
+exec_buf(xrt_core::buffer_handle* bo)
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclExecBuf(bo->get_xcl_handle()))
+    throw xrt_core::system_error(ret, "failed to launch execution buffer");
+}
+
+int
+device_zocl::
+exec_wait(int timeout_ms) const
+{
+  auto drv = get_shim();
+  return drv->xclExecWait(timeout_ms);
+}
+
+void
+device_zocl::
+load_axlf(const axlf* buffer)
+{
+  auto drv = get_shim();
+  if (auto ret = drv->xclLoadXclBin(buffer))
+    throw xrt_core::system_error(-ret, "failed to load xclbin");
 }
 
 void
 device_zocl::
 set_cu_read_range(cuidx_type cuidx, uint32_t start, uint32_t size)
 {
-  if (auto ret = xclIPSetReadRange(get_device_handle(), cuidx.index, start, size))
+  auto drv = get_shim();
+  if (auto ret = drv->xclIPSetReadRange(cuidx.index, start, size))
     throw xrt_core::error(ret, "failed to set cu read range");
 }
 
@@ -1231,7 +1345,7 @@ device_zocl::
 open_profile_handle()
 {
 #ifdef XRT_ENABLE_AIE
-  auto drv = ZYNQ::shim::handleCheck(get_device_handle());
+  auto drv = get_shim();
 
   if (not drv->isAieRegistered())
     throw xrt_core::error(-EINVAL, "No AIE presented");
@@ -1292,21 +1406,17 @@ void
 device_zocl::
 get_device_info(xclDeviceInfo2* info)
 {
-  if (auto ret = xclGetDeviceInfo2(get_device_handle(), info))
+  auto drv = get_shim();
+  if (auto ret = drv->xclGetDeviceInfo2(info))
     throw system_error(ret, "failed to get device info");
 }
 
 std::string
 device_zocl::
-get_sysfs_path(const std::string& subdev, const std::string& entry)
+get_sysfs_path(const std::string& /*subdev*/, const std::string& entry)
 {
-  constexpr size_t max_path = 256;
-  std::string path_buf(max_path, '\0');
-
-  if (auto ret = xclGetSysfsPath(get_device_handle(), subdev.c_str(), entry.c_str(), path_buf.data(), max_path))
-    throw system_error(ret, "failed to get sysfs path");
-
-  return path_buf;
+  auto drv = get_shim();
+  return drv->xclGetSysfsPath(entry);
 }
 
 #ifdef XRT_ENABLE_AIE
@@ -1315,7 +1425,7 @@ void
 device_zocl::
 open_aie_context(xrt::aie::access_mode am)
 {
-  auto drv = ZYNQ::shim::handleCheck(get_device_handle());
+  auto drv = get_shim();
 
   if (int ret = drv->openAIEContext(am))
     throw xrt_core::error(ret, "Fail to open AIE context");
@@ -1327,7 +1437,7 @@ void
 device_zocl::
 reset_aie()
 {
-  auto drv = ZYNQ::shim::handleCheck(get_device_handle());
+  auto drv = get_shim();
 
   if (!drv->isAieRegistered())
     throw xrt_core::error(-EINVAL, "No AIE presented");
@@ -1344,7 +1454,7 @@ void
 device_zocl::
 wait_gmio(const char* gmioName)
 {
-  auto drv = ZYNQ::shim::handleCheck(get_device_handle());
+  auto drv = get_shim();
 
   if (!drv->isAieRegistered())
     throw xrt_core::error(-EINVAL, "No AIE presented");
@@ -1366,6 +1476,25 @@ load_axlf_meta(const axlf* buffer)
 }
 
 #endif // XRT_ENABLE_AIE
+
+xclInterruptNotifyHandle
+device_zocl::
+open_ip_interrupt_notify(unsigned int ip_index)
+{
+  auto drv = get_shim();
+  int fd = drv->xclOpenIPInterruptNotify(ip_index, 0);
+  if (fd < 0)
+    throw xrt_core::system_error(-fd, "failed to open ip interrupt notify");
+  return fd;
+}
+
+void
+device_zocl::
+close_ip_interrupt_notify(xclInterruptNotifyHandle handle)
+{
+  auto drv = get_shim();
+  drv->xclCloseIPInterruptNotify(handle);
+}
 
 void
 device_zocl::

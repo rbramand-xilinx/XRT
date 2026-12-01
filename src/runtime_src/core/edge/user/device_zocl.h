@@ -14,12 +14,14 @@
 #include "core/common/shim/aie_buffer_handle.h"
 #include "core/pcie/common/device_pcie.h"
 
+namespace ZYNQ { class shim; }
+
 namespace xrt_core {
 
 // PCIe-based device class for the zocl plugin.
 // Inherits from device_pcie (not device_edge) so it works with the PCIe
 // xrt_core singleton.  All query handlers are independent of edge_linux::get_dev().
-class device_zocl : public shim<device_pcie>
+class device_zocl : public noshim<device_pcie>
 {
 public:
   device_zocl(handle_type device_handle, id_type device_id);
@@ -48,6 +50,22 @@ public:
   std::string
   get_sysfs_path(const std::string& subdev, const std::string& entry) override;
 
+  void close_device() override;
+
+  void open_context(const xrt::uuid& xclbin_uuid, unsigned int ip_index, bool shared) override;
+  void close_context(const xrt::uuid& xclbin_uuid, unsigned int ip_index) override;
+
+  void reg_read(uint32_t ipidx, uint32_t offset, uint32_t* data) const override;
+  void reg_write(uint32_t ipidx, uint32_t offset, uint32_t data) override;
+
+  void xread(enum xclAddressSpace addr_space, uint64_t offset, void* buffer, size_t size) const override;
+  void xwrite(enum xclAddressSpace addr_space, uint64_t offset, const void* buffer, size_t size) override;
+
+  void exec_buf(xrt_core::buffer_handle* bo) override;
+  int  exec_wait(int timeout_ms) const override;
+
+  void load_axlf(const axlf* buffer) override;
+
 #ifdef XRT_ENABLE_AIE
   void open_aie_context(xrt::aie::access_mode am) override;
   void reset_aie() override;
@@ -55,17 +73,8 @@ public:
   void load_axlf_meta(const axlf* buffer) override;
 #endif
 
-  xclInterruptNotifyHandle
-  open_ip_interrupt_notify(unsigned int ip_index) override
-  {
-    return xclOpenIPInterruptNotify(get_device_handle(), ip_index, 0);
-  }
-
-  void
-  close_ip_interrupt_notify(xclInterruptNotifyHandle handle) override
-  {
-    xclCloseIPInterruptNotify(get_device_handle(), handle);
-  }
+  xclInterruptNotifyHandle open_ip_interrupt_notify(unsigned int ip_index) override;
+  void close_ip_interrupt_notify(xclInterruptNotifyHandle handle) override;
 
   void enable_ip_interrupt(xclInterruptNotifyHandle) override;
   void disable_ip_interrupt(xclInterruptNotifyHandle) override;
@@ -104,6 +113,8 @@ public:
   import_bo(pid_t pid, shared_handle::export_handle ehdl) override;
 
 private:
+  ZYNQ::shim* get_shim() const;
+
   virtual const query::request&
   lookup_query(query::key_type query_key) const;
 };
