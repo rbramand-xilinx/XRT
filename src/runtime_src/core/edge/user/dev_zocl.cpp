@@ -4,23 +4,26 @@
 #include "dev_zocl.h"
 
 #ifdef __HWEM__
-// Stub implementations used by xrt_hwemu.  hw_emu does not use the real zocl
-// PCIe plugin path, so device discovery is intentionally left empty.
+#include "device_linux.h"
+#include "shim.h"
+
 namespace xrt_core::edge {
 
 dev_zocl::dev_zocl(const std::string& root) : dev(root) {}
 dev_zocl::~dev_zocl() = default;
 
 device::handle_type
-dev_zocl::create_shim(device::id_type /*id*/) const
+dev_zocl::create_shim(device::id_type id) const
 {
-  return nullptr;
+  auto handle = new ZYNQ::shim(id,
+    std::const_pointer_cast<dev_zocl>(shared_from_this()));
+  return static_cast<device::handle_type>(handle);
 }
 
 std::shared_ptr<xrt_core::device>
-dev_zocl::create_device(device::handle_type /*handle*/, device::id_type /*id*/) const
+dev_zocl::create_device(device::handle_type handle, device::id_type id) const
 {
-  return nullptr;
+  return std::shared_ptr<xrt_core::device_linux>(new xrt_core::device_linux(handle, id, true));
 }
 
 } // namespace xrt_core::edge
@@ -41,11 +44,12 @@ namespace fs = std::filesystem;
 
 dev_zocl::dev_zocl(std::shared_ptr<const xrt_core::pci::drv> drv,
                    const std::string& render_node)
-  : xrt_core::pci::dev(drv, render_node)
+  : xrt_core::pci::dev(drv,
+      "/sys/class/drm/" + fs::path(render_node).filename().string() + "/device")
 {
   // render_node is the DRM device path (e.g. /dev/dri/renderD128).
-  // Discovery and DRM_IOCTL_VERSION validation are done by drv_zocl::scan_devices
-  // before this constructor is called.
+  // m_sysfs_name is set to the DRM class sysfs path so that pci::dev::sysfs_get
+  // routes queries (xclbinid, mem_topology, etc.) to the right kernel files.
   m_drm_node = render_node;
   m_is_ready = true;
   // Synthetic BDF: domain/bus/dev=0, m_func set to list position by scan_devices.
