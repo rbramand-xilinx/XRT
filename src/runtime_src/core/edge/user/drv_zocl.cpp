@@ -34,13 +34,23 @@ drv_zocl::
 scan_devices(std::vector<std::shared_ptr<xrt_core::pci::dev>>& ready_list,
              std::vector<std::shared_ptr<xrt_core::pci::dev>>& nonready_list) const
 {
-  const auto ready_start = ready_list.size();
-  pci::drv::scan_devices(ready_list, nonready_list);
-  // Align m_func with device list position so the edge-device branch in
-  // str2index (which returns std::get<3>(bdf) == m_func) returns the
-  // correct index regardless of how many devices precede us in the list.
-  for (auto i = ready_start; i < ready_list.size(); ++i)
-    ready_list[i]->m_func = static_cast<uint16_t>(i);
+  // zocl is a platform device — not enumerable via /sys/bus/platform/drivers/zocl.
+  // Discover it the same way the original edge scan_devices did: let dev_zocl
+  // find the render node via /dev/dri/by-path/ in its constructor.
+  // Set m_func = list position so str2index("N") and bdf2index("0000:00:00.N") agree.
+  try {
+    auto dev = create_pcidev("");
+    if (!dev)
+      return;
+    dev->m_func = static_cast<uint16_t>(ready_list.size());
+    if (dev->m_is_ready)
+      ready_list.push_back(std::move(dev));
+    else
+      nonready_list.push_back(std::move(dev));
+  }
+  catch (const std::exception&) {
+    // Device not present or render node not found — nothing to add.
+  }
 }
 
 std::shared_ptr<xrt_core::pci::dev>
