@@ -31,102 +31,24 @@ dev_zocl::create_device(device::handle_type /*handle*/, device::id_type /*id*/) 
 #include "device_zocl.h"
 #include "shim.h"
 #include "plugin/xdp/aie_status.h"
-#include "core/common/message.h"
 
-#include <chrono>
-#include <cstring>
-#include <fcntl.h>
 #include <filesystem>
-#include <memory>
-#include <regex>
 #include <string>
-#include <sys/ioctl.h>
-#include <thread>
-#include <unistd.h>
-#include <drm/drm.h>
 
 namespace xrt_core::edge {
 
 namespace fs = std::filesystem;
 
-static constexpr size_t version_name_len{128};
-static constexpr size_t version_desc_len{512};
-static constexpr size_t version_date_len{128};
-
-// Scan /dev/dri/by-path/ for the zocl render node symlink.
-// Returns the render device filename (e.g. "renderD128").
-static std::string
-find_zocl_render_node()
-{
-  static const std::regex zocl_filter{"platform.*zyxclmm_drm-render"};
-  static const std::string render_dir{"/dev/dri/"};
-  static const std::string by_path{"/dev/dri/by-path/"};
-
-#ifdef __HWEM__
-  const std::string render_dev_sym{by_path + "platform-zyxclmm_drm-render"};
-  for (int attempt = 0; attempt < 60; ++attempt) {
-    std::error_code ec;
-    if (fs::exists(render_dev_sym, ec))
-      break;
-    xrt_core::message::send(xrt_core::message::severity_level::debug, "XRT",
-      render_dev_sym + " is not created yet, 0 devices");
-    if (attempt + 1 < 60)
-      std::this_thread::sleep_for(std::chrono::seconds(1));
-  }
-#endif
-
-  if (!fs::exists(by_path))
-    throw std::runtime_error("Device search path: " + by_path + " doesn't exist");
-
-  for (const auto& entry : fs::directory_iterator(by_path)) {
-    if (!std::regex_match(entry.path().filename().string(), zocl_filter))
-      continue;
-    auto target = fs::read_symlink(entry.path()).filename().string();
-    return render_dir + target;
-  }
-  throw std::runtime_error("Device node symlink cannot be found in " + by_path);
-}
-
 dev_zocl::dev_zocl(std::shared_ptr<const xrt_core::pci::drv> drv,
-                   const std::string& sysfs)
-  : xrt_core::pci::dev(drv, sysfs)
+                   const std::string& render_node)
+  : xrt_core::pci::dev(drv, render_node)
 {
-  // Discover the DRM render node and validate via DRM_IOCTL_VERSION.
-  m_drm_node = find_zocl_render_node();
-
-  if (!fs::exists(m_drm_node))
-    throw std::runtime_error(m_drm_node + " device node doesn't exist");
-
-  auto file_d = open(m_drm_node.c_str(), O_RDWR);  // NOLINT
-  auto fd_close = [](int* fd) { if (fd && *fd >= 0) ::close(*fd); };
-  auto fd = std::unique_ptr<int, decltype(fd_close)>(&file_d, fd_close);
-  if (*fd < 0)
-    throw std::runtime_error("Failed to open device file " + m_drm_node);
-
-  std::vector<char> name(version_name_len, 0);
-  std::vector<char> desc(version_desc_len, 0);
-  std::vector<char> date(version_date_len, 0);
-  drm_version version{};
-  std::memset(&version, 0, sizeof(version));
-  version.name = name.data();
-  version.name_len = version_name_len;
-  version.desc = desc.data();
-  version.desc_len = version_desc_len;
-  version.date = date.data();
-  version.date_len = version_date_len;
-
-  if (ioctl(*fd, DRM_IOCTL_VERSION, &version) != 0)  // NOLINT
-    throw std::runtime_error("Failed to get DRM version for device file " + m_drm_node);
-
-  static const std::string ver_name{"zocl"};
-  if (std::strncmp(version.name, ver_name.c_str(), ver_name.length()) != 0)
-    throw std::runtime_error("Driver DRM version check failed for device file " + m_drm_node);
-
+  // render_node is the DRM device path (e.g. /dev/dri/renderD128).
+  // Discovery and DRM_IOCTL_VERSION validation are done by drv_zocl::scan_devices
+  // before this constructor is called.
+  m_drm_node = render_node;
   m_is_ready = true;
-
-  // Synthetic BDF for a non-PCI device: domain/bus/dev all zero.
-  // m_func is set to the device's list position by drv_zocl::scan_devices
-  // so that str2index("N") and bdf2index("0000:00:00.N") agree.
+  // Synthetic BDF: domain/bus/dev=0, m_func set to list position by scan_devices.
   m_domain = 0;
   m_bus    = 0;
   m_dev    = 0;
