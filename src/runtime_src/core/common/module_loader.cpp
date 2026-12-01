@@ -10,6 +10,7 @@
 
 #include "detail/xilinx_xrt.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -283,8 +284,7 @@ driver_plugin_paths()
     p++;
   }
 
-  // Sort so load order is deterministic: alphabetical puts ve2 before zocl,
-  // matching the convention ve2=device-0, zocl=device-1 in coexistence.
+  // Sort so plugin load order is deterministic
   std::sort(ret.begin(), ret.end());
   return ret;
 }
