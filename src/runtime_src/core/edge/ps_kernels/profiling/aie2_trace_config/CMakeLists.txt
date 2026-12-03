@@ -22,6 +22,8 @@ target_compile_definitions(aie2_trace_config PRIVATE
   FAL_LINUX="on"
 )
 
+string(REPLACE "-Wl,-z,defs" "" CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
+
 target_link_libraries(aie2_trace_config
     PRIVATE
     xrt_coreutil
