@@ -279,6 +279,17 @@ program_plp(const device* dev, const std::vector<char> &buffer, bool force) cons
   }
 }
 
+xrt_core::system::monitor_access_type
+system_linux::
+get_monitor_access_type() const
+{
+  for (const auto& drv : driver_list::get()) {
+    if (drv->name() == "zocl")
+      return monitor_access_type::bar;
+  }
+  return monitor_access_type::ioctl;
+}
+
 namespace pci {
 
 std::shared_ptr<device>

@@ -55,7 +55,6 @@ namespace ctr {
   {
     if (profile::update_device_cb != nullptr)
       profile::update_device_cb(handle, hw_context_flow);
-    
   }
 
   void end_poll(void* handle)

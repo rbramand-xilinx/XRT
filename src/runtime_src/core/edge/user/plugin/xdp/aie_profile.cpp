@@ -18,7 +18,6 @@
 #include "aie_profile.h"
 #include "core/common/module_loader.h"
 #include "core/common/dlfcn.h"
-#include <iostream>
 
 namespace xdp::aie {
 namespace profile {
